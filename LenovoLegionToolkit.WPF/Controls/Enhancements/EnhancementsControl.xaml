@@ -1,0 +1,68 @@
+<UserControl
+    x:Class="LenovoLegionToolkit.WPF.Controls.Enhancements.EnhancementsControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:LenovoLegionToolkit.WPF.Controls"
+    xmlns:custom="clr-namespace:LenovoLegionToolkit.WPF.Controls.Custom"
+    xmlns:wpfui="http://schemas.lepo.co/wpfui/2022/xaml">
+
+    <StackPanel>
+        <custom:CardControl Margin="0,0,0,8">
+            <custom:CardControl.Header>
+                <controls:CardHeaderControl Title="性能模式" Subtitle="便携电源下释放 CPU 性能：功率墙 + 风扇曲线（仅 R9000P 2021H / GKCN65WW 验证）" />
+            </custom:CardControl.Header>
+            <StackPanel>
+                <TextBlock
+                    x:Name="_statusText"
+                    Margin="0,0,0,10"
+                    Opacity="0.85"
+                    Text="点“刷新”读取当前状态"
+                    TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal">
+                    <wpfui:Button
+                        x:Name="_dailyButton"
+                        MinWidth="92"
+                        Margin="0,0,8,0"
+                        Click="Daily_Click"
+                        Content="日常 (40W)" />
+                    <wpfui:Button
+                        x:Name="_heavyButton"
+                        MinWidth="92"
+                        Margin="0,0,8,0"
+                        Click="Heavy_Click"
+                        Content="重载 (45W)" />
+                    <wpfui:Button
+                        x:Name="_restoreButton"
+                        MinWidth="92"
+                        Margin="0,0,8,0"
+                        Click="Restore_Click"
+                        Content="还原" />
+                    <wpfui:Button
+                        x:Name="_refreshButton"
+                        MinWidth="92"
+                        Click="Refresh_Click"
+                        Content="刷新" />
+                </StackPanel>
+            </StackPanel>
+        </custom:CardControl>
+
+        <custom:CardControl Margin="0,0,0,8">
+            <custom:CardControl.Header>
+                <controls:CardHeaderControl Title="独显与悬浮窗" Subtitle="混合模式下禁用独显可省约 10W（外接 HDMI/DP 会失效）；悬浮窗实时显示负载/温度/转速" />
+            </custom:CardControl.Header>
+            <StackPanel Orientation="Horizontal">
+                <wpfui:Button
+                    x:Name="_gpuButton"
+                    MinWidth="120"
+                    Margin="0,0,8,0"
+                    Click="Gpu_Click"
+                    Content="独显开关" />
+                <wpfui:Button
+                    x:Name="_overlayButton"
+                    MinWidth="92"
+                    Click="Overlay_Click"
+                    Content="悬浮窗" />
+            </StackPanel>
+        </custom:CardControl>
+    </StackPanel>
+</UserControl>

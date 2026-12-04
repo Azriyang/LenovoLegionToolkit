@@ -383,23 +383,5 @@
                 Click="CLIPathToggle_Click"
                 Visibility="Hidden" />
         </custom:CardControl>
-        <custom:CardControl x:Name="_enhancementsCard" Margin="0,0,0,16">
-            <custom:CardControl.Header>
-                <controls:CardHeaderControl Title="增强调优" Subtitle="便携电源下释放 CPU 性能：功率墙 + 风扇曲线（仅 R9000P 2021H / GKCN65WW 验证）" />
-            </custom:CardControl.Header>
-            <StackPanel>
-                <TextBlock x:Name="_enhancementsStatus" Margin="0,0,0,10" Text="点“刷新”读取当前状态" TextWrapping="Wrap" Opacity="0.85" />
-                <StackPanel Orientation="Horizontal">
-                    <wpfui:Button x:Name="_enhancementsDailyButton" MinWidth="92" Margin="0,0,8,0" Click="EnhancementDaily_Click" Content="日常 (40W)" />
-                    <wpfui:Button x:Name="_enhancementsHeavyButton" MinWidth="92" Margin="0,0,8,0" Click="EnhancementHeavy_Click" Content="重载 (45W)" />
-                    <wpfui:Button x:Name="_enhancementsRestoreButton" MinWidth="92" Margin="0,0,8,0" Click="EnhancementRestore_Click" Content="还原" />
-                    <wpfui:Button x:Name="_enhancementsRefreshButton" MinWidth="92" Click="EnhancementRefresh_Click" Content="刷新" />
-                    <wpfui:Button x:Name="_enhancementsOverlayButton" MinWidth="92" Margin="8,0,0,0" Click="EnhancementOverlay_Click" Content="悬浮窗" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                    <wpfui:Button x:Name="_enhancementsGpuButton" MinWidth="120" Click="EnhancementGpu_Click" Content="独显开关" />
-                </StackPanel>
-            </StackPanel>
-        </custom:CardControl>
     </StackPanel>
 </wpfui:UiPage>
