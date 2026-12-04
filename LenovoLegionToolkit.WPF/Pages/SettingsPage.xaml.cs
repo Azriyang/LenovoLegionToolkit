@@ -21,6 +21,7 @@ using LenovoLegionToolkit.WPF.Extensions;
 using LenovoLegionToolkit.WPF.Resources;
 using LenovoLegionToolkit.WPF.Utils;
 using LenovoLegionToolkit.WPF.Windows;
+using LenovoLegionToolkit.WPF.Windows.Enhancements;
 using LenovoLegionToolkit.WPF.Windows.Settings;
 
 namespace LenovoLegionToolkit.WPF.Pages;
@@ -755,6 +756,20 @@ public partial class SettingsPage
             (status.Error is null ? string.Empty : $"  ⚠ {status.Error}");
     }
 
+    private OverlayWindow? _overlayWindow;
+
+    private void EnhancementOverlay_Click(object sender, RoutedEventArgs e)
+    {
+        if (_overlayWindow is { IsLoaded: true })
+        {
+            _overlayWindow.Activate();
+            return;
+        }
+
+        _overlayWindow = new OverlayWindow();
+        _overlayWindow.Closed += (_, _) => _overlayWindow = null;
+        _overlayWindow.Show();
+    }
     private void SetEnhancementButtonsEnabled(bool enabled)
     {
         _enhancementsDailyButton.IsEnabled = enabled;
