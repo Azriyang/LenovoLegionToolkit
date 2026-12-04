@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using LenovoLegionToolkit.Lib;
 using LenovoLegionToolkit.Lib.Controllers;
+using LenovoLegionToolkit.Lib.Enhancements;
 using LenovoLegionToolkit.Lib.Extensions;
 using LenovoLegionToolkit.Lib.Features;
 using LenovoLegionToolkit.Lib.Integrations;
@@ -693,5 +694,72 @@ public partial class SettingsPage
             return;
 
         SystemPath.SetCLI(_cliPathToggle.IsChecked ?? false);
+    }
+
+    private readonly EnhancementService _enhancementService = new();
+
+    private async void EnhancementDaily_Click(object sender, RoutedEventArgs e) =>
+        await ApplyEnhancementAsync(EnhancementMode.Daily);
+
+    private async void EnhancementHeavy_Click(object sender, RoutedEventArgs e) =>
+        await ApplyEnhancementAsync(EnhancementMode.Heavy);
+
+    private async void EnhancementRestore_Click(object sender, RoutedEventArgs e) =>
+        await ApplyEnhancementAsync(EnhancementMode.Restore);
+
+    private async void EnhancementRefresh_Click(object sender, RoutedEventArgs e) =>
+        await UpdateEnhancementStatusAsync();
+
+    private async Task ApplyEnhancementAsync(EnhancementMode mode)
+    {
+        SetEnhancementButtonsEnabled(false);
+        try
+        {
+            await _enhancementService.ApplyAsync(mode);
+            _enhancementsStatus.Text = mode switch
+            {
+                EnhancementMode.Daily => "已应用：日常模式（40W / 风扇 4400）",
+                EnhancementMode.Heavy => "已应用：重载模式（45W / 风扇 5000）",
+                _ => "已还原为原厂设置",
+            };
+            await UpdateEnhancementStatusAsync();
+        }
+        catch (Exception ex)
+        {
+            _enhancementsStatus.Text = $"操作失败：{ex.Message}";
+        }
+        finally
+        {
+            SetEnhancementButtonsEnabled(true);
+        }
+    }
+
+    private async Task UpdateEnhancementStatusAsync()
+    {
+        var status = await _enhancementService.GetStatusAsync();
+
+        var cpu = status.Cpu.HasLimits
+            ? $"CPU {status.Cpu.StapmLimitMw / 1000.0:0.#}W / {status.Cpu.SlowLimitMw / 1000.0:0.#}W / {status.Cpu.FastLimitMw / 1000.0:0.#}W" +
+              $"（STAPM/SLOW/FAST）· TDC {status.Cpu.TdcLimitMa / 1000.0:0.#}A · 温度墙 {status.Cpu.TctlTempC}°C"
+            : "CPU：读取失败";
+
+        var live = status.Cpu.PackagePowerW.HasValue
+            ? $" · 当前 {status.Cpu.PackagePowerW:0.#}W / {status.Cpu.TemperatureC:0.#}°C"
+            : string.Empty;
+
+        var fan = status.Fan is not null
+            ? $" · 风扇 {status.Fan.Fan1Rpm}/{status.Fan.Fan2Rpm} RPM"
+            : " · 风扇：读取失败（需管理员权限）";
+
+        _enhancementsStatus.Text = $"{cpu}{live}{fan}" +
+            (status.Error is null ? string.Empty : $"  ⚠ {status.Error}");
+    }
+
+    private void SetEnhancementButtonsEnabled(bool enabled)
+    {
+        _enhancementsDailyButton.IsEnabled = enabled;
+        _enhancementsHeavyButton.IsEnabled = enabled;
+        _enhancementsRestoreButton.IsEnabled = enabled;
+        _enhancementsRefreshButton.IsEnabled = enabled;
     }
 }
