@@ -698,6 +698,7 @@ public partial class SettingsPage
     }
 
     private readonly EnhancementService _enhancementService = new();
+    private readonly GpuSwitchService _gpuSwitchService = new();
 
     private async void EnhancementDaily_Click(object sender, RoutedEventArgs e) =>
         await ApplyEnhancementAsync(EnhancementMode.Daily);
@@ -752,10 +753,47 @@ public partial class SettingsPage
             ? $" · 风扇 {status.Fan.Fan1Rpm}/{status.Fan.Fan2Rpm} RPM"
             : " · 风扇：读取失败（需管理员权限）";
 
-        _enhancementsStatus.Text = $"{cpu}{live}{fan}" +
+        var gpu = await _gpuSwitchService.GetStatusAsync();
+        var gpuText = gpu.IsPresent ? (gpu.IsEnabled ? " · 独显 启用" : " · 独显 已禁用") : " · 独显 未知";
+
+        _enhancementsStatus.Text = $"{cpu}{live}{fan}{gpuText}" +
             (status.Error is null ? string.Empty : $"  ⚠ {status.Error}");
     }
 
+    private async void EnhancementGpu_Click(object sender, RoutedEventArgs e)
+    {
+        SetEnhancementButtonsEnabled(false);
+        try
+        {
+            var status = await _gpuSwitchService.GetStatusAsync();
+            if (!status.IsPresent)
+            {
+                _enhancementsStatus.Text = $"独显：{status.Error ?? "未找到设备"}";
+                return;
+            }
+
+            if (status.IsEnabled)
+            {
+                var result = await _gpuSwitchService.DisableAsync();
+                _enhancementsStatus.Text = result.Error is null
+                    ? "独显已禁用（约省 10W）。注意：外接 HDMI/DP 失效，CUDA/NVENC 不可用。"
+                    : $"禁用失败：{result.Error}";
+            }
+            else
+            {
+                var result = await _gpuSwitchService.EnableAsync();
+                _enhancementsStatus.Text = result.Error is null
+                    ? "独显已恢复启用"
+                    : $"启用失败：{result.Error}";
+            }
+
+            await UpdateEnhancementStatusAsync();
+        }
+        finally
+        {
+            SetEnhancementButtonsEnabled(true);
+        }
+    }
     private OverlayWindow? _overlayWindow;
 
     private void EnhancementOverlay_Click(object sender, RoutedEventArgs e)

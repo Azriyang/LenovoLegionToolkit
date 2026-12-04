@@ -396,6 +396,9 @@
                     <wpfui:Button x:Name="_enhancementsRefreshButton" MinWidth="92" Click="EnhancementRefresh_Click" Content="刷新" />
                     <wpfui:Button x:Name="_enhancementsOverlayButton" MinWidth="92" Margin="8,0,0,0" Click="EnhancementOverlay_Click" Content="悬浮窗" />
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <wpfui:Button x:Name="_enhancementsGpuButton" MinWidth="120" Click="EnhancementGpu_Click" Content="独显开关" />
+                </StackPanel>
             </StackPanel>
         </custom:CardControl>
     </StackPanel>

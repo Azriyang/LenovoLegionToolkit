@@ -45,7 +45,7 @@
 	  </EmbeddedResource>
 	</ItemGroup>
 	<ItemGroup>
-		<None Update="Enhancements\Binaries\*.*">
+		<None Include="Enhancements\Binaries\*.*">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 			<TargetPath>Enhancements\%(Filename)%(Extension)</TargetPath>
 		</None>
