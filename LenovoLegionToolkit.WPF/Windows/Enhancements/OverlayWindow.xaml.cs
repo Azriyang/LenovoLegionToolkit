@@ -36,6 +36,13 @@ public partial class OverlayWindow
         };
 
         Closed += (_, _) => _timer.Stop();
+
+        // 用 Preview 阶段拦截，避免窗口拖动先捕获鼠标导致关闭失效
+        _closeButton.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            e.Handled = true;
+            Close();
+        };
     }
 
     private void PositionToTopRight()
@@ -127,5 +134,5 @@ public partial class OverlayWindow
         catch (InvalidOperationException) { }
     }
 
-    private void CloseButton_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) => Close();
+
 }

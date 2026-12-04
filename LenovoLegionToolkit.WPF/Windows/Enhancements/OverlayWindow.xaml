@@ -75,7 +75,7 @@
                 Cursor="Hand"
                 FontSize="8"
                 Foreground="#4A525E"
-                MouseLeftButtonUp="CloseButton_MouseLeftButtonUp"
+                
                 Text="✕" />
         </Canvas>
     </Grid>
