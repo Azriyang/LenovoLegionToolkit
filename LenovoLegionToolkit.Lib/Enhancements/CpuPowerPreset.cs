@@ -27,7 +27,10 @@ public sealed record CpuPowerPreset(
     /// <summary>激进：需要更强散热，本机不建议</summary>
     public static readonly CpuPowerPreset Aggressive = new("aggressive", 54_000, 62_000, 76_000, 62_000, 150_000, 97);
 
-    public static readonly CpuPowerPreset[] All = [Conservative, Daily, Heavy, Aggressive];
+    /// <summary>狂飙：50W，仅在温度有余量时使用（实测 45W 下 82°C，仍有 ~13°C 余量）</summary>
+    public static readonly CpuPowerPreset Extreme = new("extreme", 50_000, 60_000, 70_000, 56_000, 125_000, 95);
+
+    public static readonly CpuPowerPreset[] All = [Conservative, Daily, Heavy, Extreme, Aggressive];
 
     public static CpuPowerPreset? FromName(string name) =>
         Array.Find(All, p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));

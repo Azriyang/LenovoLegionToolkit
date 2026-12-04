@@ -22,6 +22,8 @@ public partial class EnhancementsControl
 
     private async void Heavy_Click(object sender, RoutedEventArgs e) => await ApplyAsync(EnhancementMode.Heavy);
 
+    private async void Extreme_Click(object sender, RoutedEventArgs e) => await ApplyAsync(EnhancementMode.Extreme);
+
     private async void Restore_Click(object sender, RoutedEventArgs e) => await ApplyAsync(EnhancementMode.Restore);
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await UpdateStatusAsync();
@@ -36,6 +38,7 @@ public partial class EnhancementsControl
             {
                 EnhancementMode.Daily => "已应用：日常模式（40W / 风扇 4400）",
                 EnhancementMode.Heavy => "已应用：重载模式（45W / 风扇 5000）",
+                EnhancementMode.Extreme => "已应用：狂飙模式（50W，注意温度）",
                 _ => "已还原为原厂设置",
             };
             await UpdateStatusAsync();
@@ -126,6 +129,7 @@ public partial class EnhancementsControl
     {
         _dailyButton.IsEnabled = enabled;
         _heavyButton.IsEnabled = enabled;
+        _extremeButton.IsEnabled = enabled;
         _restoreButton.IsEnabled = enabled;
         _refreshButton.IsEnabled = enabled;
         _gpuButton.IsEnabled = enabled;

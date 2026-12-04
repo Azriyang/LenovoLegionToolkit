@@ -10,6 +10,7 @@ public enum EnhancementMode
 {
     Daily,
     Heavy,
+    Extreme,
     Restore,
 }
 
@@ -69,7 +70,12 @@ public sealed class EnhancementService
         await EnsureBoostEnabledAsync().ConfigureAwait(false);
         await CaptureStockIfNeededAsync().ConfigureAwait(false);
 
-        var cpuPreset = mode == EnhancementMode.Heavy ? CpuPowerPreset.Heavy : CpuPowerPreset.Daily;
+        var cpuPreset = mode switch
+        {
+            EnhancementMode.Heavy => CpuPowerPreset.Heavy,
+            EnhancementMode.Extreme => CpuPowerPreset.Extreme,
+            _ => CpuPowerPreset.Daily,
+        };
         var fanPreset = mode == EnhancementMode.Heavy ? FanCurvePreset.Max : FanCurvePreset.Standard;
 
         await CpuPowerService.ApplyAsync(cpuPreset).ConfigureAwait(false);

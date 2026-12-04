@@ -32,6 +32,12 @@
                         Click="Heavy_Click"
                         Content="重载 (45W)" />
                     <wpfui:Button
+                        x:Name="_extremeButton"
+                        MinWidth="92"
+                        Margin="0,0,8,0"
+                        Click="Extreme_Click"
+                        Content="狂飙 (50W)" />
+                    <wpfui:Button
                         x:Name="_restoreButton"
                         MinWidth="92"
                         Margin="0,0,8,0"
