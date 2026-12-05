@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 
@@ -49,21 +50,91 @@ public sealed class EcFanController : IDisposable
         if (_initialized)
             return;
 
-        var sysSource = Path.Combine(BinDir, "WinRing0x64.sys");
-        var sysTarget = Path.Combine(AppContext.BaseDirectory, "WinRing0x64.sys");
-        if (File.Exists(sysSource) && !File.Exists(sysTarget))
-        {
-            try { File.Copy(sysSource, sysTarget, true); }
-            catch { /* 目录不可写时忽略，下方初始化会给出明确失败 */ }
-        }
-
         if (Directory.Exists(BinDir))
             SetDllDirectory(BinDir);
 
+        // 驱动文件放进 ProgramData：安装程序会清空应用目录，若驱动放在应用目录，
+        // 每次升级都会出现"服务指向的文件已消失"，导致服务卡在"标记为删除"状态。
+        var stableDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "LenovoLegionToolkit", "driver");
+        var sysSource = Path.Combine(BinDir, "WinRing0x64.sys");
+        var sysStable = Path.Combine(stableDir, "WinRing0x64.sys");
+
+        try
+        {
+            Directory.CreateDirectory(stableDir);
+            if (File.Exists(sysSource))
+                File.Copy(sysSource, sysStable, true);
+        }
+        catch
+        {
+            // 复制失败时退回应用目录，下方初始化会给出明确结果
+            sysStable = Path.Combine(AppContext.BaseDirectory, "WinRing0x64.sys");
+            try { if (File.Exists(sysSource)) File.Copy(sysSource, sysStable, true); } catch { }
+        }
+
+        // 预注册为按需启动，避免升级后服务指向失效
+        EnsureDriverService(sysStable);
+
         if (InitializeOls() != 1 || GetDllStatus() != 0)
-            throw new InvalidOperationException("WinRing0 初始化失败：需要管理员权限，且 WinRing0x64.sys 必须在 exe 同级目录。");
+        {
+            EnsureDriverService(sysStable, forceRecreate: true);
+            if (InitializeOls() != 1 || GetDllStatus() != 0)
+                throw new InvalidOperationException(
+                    "WinRing0 初始化失败。若刚升级过本应用，请重启一次以清理残留的驱动服务；" +
+                    "其余情况请确认以管理员身份运行。");
+        }
 
         _initialized = true;
+    }
+
+    /// <summary>确保 WinRing0_1_2_0 服务存在且指向稳定路径的驱动文件。</summary>
+    private static void EnsureDriverService(string sysPath, bool forceRecreate = false)
+    {
+        try
+        {
+            if (forceRecreate)
+                RunSc("delete WinRing0_1_2_0");
+
+            if (RunSc("query WinRing0_1_2_0").ExitCode != 0)
+                RunSc($"create WinRing0_1_2_0 type= kernel start= demand binPath= \"\\??\\{sysPath}\" DisplayName= WinRing0_1_2_0");
+            else
+                RunSc($"config WinRing0_1_2_0 start= demand binPath= \"\\??\\{sysPath}\"");
+
+            RunSc("start WinRing0_1_2_0");
+        }
+        catch
+        {
+            // 交给 InitializeOls 做最终判断
+        }
+    }
+
+    private static (int ExitCode, string Output) RunSc(string arguments)
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = "sc.exe",
+                Arguments = arguments,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            });
+
+            if (process is null)
+                return (-1, string.Empty);
+
+            var output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+            process.WaitForExit(8000);
+            return (process.ExitCode, output);
+        }
+        catch (Exception ex)
+        {
+            return (-1, ex.Message);
+        }
     }
 
     public EcFanStatus ReadStatus()
