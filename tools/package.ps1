@@ -37,8 +37,17 @@ if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
 Copy-Item (Join-Path $outDir '*') $stageDir -Recurse -Force
 
+Write-Host "[2.5/4] 补齐增强组件（publish 可能漏掉 .sys）..." -ForegroundColor Cyan
+$binSources = Join-Path $root 'LenovoLegionToolkit.Lib\Enhancements\Binaries'
+$enhOut = Join-Path $outDir 'Enhancements'
+New-Item -ItemType Directory -Force -Path $enhOut | Out-Null
+if (Test-Path $binSources) {
+    Get-ChildItem $binSources | ForEach-Object { Copy-Item $_.FullName (Join-Path $enhOut $_.Name) -Force }
+    Write-Host "  已同步 $((Get-ChildItem $binSources | Measure-Object).Count) 个组件"
+}
+
 Write-Host "[3/4] 校验增强组件 ..." -ForegroundColor Cyan
-$required = @('Enhancements\ryzenadj.exe', 'Enhancements\WinRing0x64.sys', 'Enhancements\WinRing0x64.dll')
+$required = @('Enhancements\ryzenadj.exe', 'Enhancements\WinRing0x64.sys', 'Enhancements\WinRing0x64.dll', 'Enhancements\inpoutx64.dll')
 foreach ($item in $required) {
     if (-not (Test-Path (Join-Path $stageDir $item))) {
         throw "缺少增强组件：$item"
