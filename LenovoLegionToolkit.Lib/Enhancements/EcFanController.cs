@@ -20,20 +20,15 @@ public sealed class EcFanController : IDisposable
     private const ushort LiveRpm2Addr = 0xC5E2;
     private const int TablePoints = 10;
 
-    [DllImport("WinRing0x64.dll", SetLastError = true)]
-    private static extern uint InitializeOls();
+    // 用 inpoutx64 代替 WinRing0：后者已被 Windows 易受攻击驱动黑名单拦截（错误 225）
+    [DllImport("inpoutx64.dll", EntryPoint = "IsInpOutDriverOpen", SetLastError = true)]
+    private static extern uint IsInpOutDriverOpen();
 
-    [DllImport("WinRing0x64.dll", SetLastError = true)]
-    private static extern void DeinitializeOls();
+    [DllImport("inpoutx64.dll", EntryPoint = "DlPortReadPortUchar", SetLastError = true)]
+    private static extern byte DlPortReadPortUchar(ushort port);
 
-    [DllImport("WinRing0x64.dll", SetLastError = true)]
-    private static extern uint GetDllStatus();
-
-    [DllImport("WinRing0x64.dll", SetLastError = true)]
-    private static extern byte ReadIoPortByte(uint port);
-
-    [DllImport("WinRing0x64.dll", SetLastError = true)]
-    private static extern void WriteIoPortByte(uint port, byte value);
+    [DllImport("inpoutx64.dll", EntryPoint = "DlPortWritePortUchar", SetLastError = true)]
+    private static extern void DlPortWritePortUchar(ushort port, byte value);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool SetDllDirectory(string lpPathName);
@@ -53,60 +48,55 @@ public sealed class EcFanController : IDisposable
         if (Directory.Exists(BinDir))
             SetDllDirectory(BinDir);
 
-        // 驱动文件放进 ProgramData：安装程序会清空应用目录，若驱动放在应用目录，
-        // 每次升级都会出现"服务指向的文件已消失"，导致服务卡在"标记为删除"状态。
-        var stableDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            "LenovoLegionToolkit", "driver");
-        var sysSource = Path.Combine(BinDir, "WinRing0x64.sys");
-        var sysStable = Path.Combine(stableDir, "WinRing0x64.sys");
+        // inpoutx64.dll 自带提取驱动的逻辑，首次调用会自动装载 inpoutx64 服务。
+        // 相比 WinRing0：它不在 Windows 的易受攻击驱动黑名单里（WinRing0 会被错误 225 拒绝）。
+        InstallInpOutDriver();
 
-        try
+        if (IsInpOutDriverOpen() == 0)
         {
-            Directory.CreateDirectory(stableDir);
-            if (File.Exists(sysSource))
-                File.Copy(sysSource, sysStable, true);
-        }
-        catch
-        {
-            // 复制失败时退回应用目录，下方初始化会给出明确结果
-            sysStable = Path.Combine(AppContext.BaseDirectory, "WinRing0x64.sys");
-            try { if (File.Exists(sysSource)) File.Copy(sysSource, sysStable, true); } catch { }
-        }
-
-        // 预注册为按需启动，避免升级后服务指向失效
-        EnsureDriverService(sysStable);
-
-        if (InitializeOls() != 1 || GetDllStatus() != 0)
-        {
-            EnsureDriverService(sysStable, forceRecreate: true);
-            if (InitializeOls() != 1 || GetDllStatus() != 0)
+            // 再触发一次完整安装后重试
+            RunExe(Path.Combine(BinDir, "InstallDriver.exe"), "/i");
+            if (IsInpOutDriverOpen() == 0)
                 throw new InvalidOperationException(
-                    "WinRing0 初始化失败。若刚升级过本应用，请重启一次以清理残留的驱动服务；" +
-                    "其余情况请确认以管理员身份运行。");
+                    "无法加载 inpoutx64 驱动。请以管理员身份运行本应用；"
+                    + "若驱动被安全软件拦截，请将该驱动加入白名单后重启应用。");
         }
 
         _initialized = true;
     }
 
-    /// <summary>确保 WinRing0_1_2_0 服务存在且指向稳定路径的驱动文件。</summary>
-    private static void EnsureDriverService(string sysPath, bool forceRecreate = false)
+    /// <summary>首次使用时让 inpoutx64.dll 自行安装并启动驱动服务。</summary>
+    private static void InstallInpOutDriver()
     {
         try
         {
-            if (forceRecreate)
-                RunSc("delete WinRing0_1_2_0");
-
-            if (RunSc("query WinRing0_1_2_0").ExitCode != 0)
-                RunSc($"create WinRing0_1_2_0 type= kernel start= demand binPath= \"\\??\\{sysPath}\" DisplayName= WinRing0_1_2_0");
-            else
-                RunSc($"config WinRing0_1_2_0 start= demand binPath= \"\\??\\{sysPath}\"");
-
-            RunSc("start WinRing0_1_2_0");
+            // 调用一次即可触发 dll 内部的驱动装载流程
+            _ = DlPortReadPortUchar(0x80);
         }
         catch
         {
-            // 交给 InitializeOls 做最终判断
+            // 装载失败交由调用方通过 IsInpOutDriverOpen 判断
+        }
+    }
+
+    private static void RunExe(string path, string arguments)
+    {
+        try
+        {
+            if (!File.Exists(path))
+                return;
+            using var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = path,
+                Arguments = arguments,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+            process?.WaitForExit(15000);
+        }
+        catch
+        {
+            // 忽略：由 IsInpOutDriverOpen 判定最终结果
         }
     }
 
@@ -176,38 +166,38 @@ public sealed class EcFanController : IDisposable
 
     private static byte ReadEc(ushort addr)
     {
-        WriteIoPortByte(EcIndexPort, 0x2E);
-        WriteIoPortByte(EcDataPort, 0x11);
-        WriteIoPortByte(EcIndexPort, 0x2F);
-        WriteIoPortByte(EcDataPort, (byte)((addr >> 8) & 0xFF));
+        DlPortWritePortUchar(EcIndexPort, 0x2E);
+        DlPortWritePortUchar(EcDataPort, 0x11);
+        DlPortWritePortUchar(EcIndexPort, 0x2F);
+        DlPortWritePortUchar(EcDataPort, (byte)((addr >> 8) & 0xFF));
 
-        WriteIoPortByte(EcIndexPort, 0x2E);
-        WriteIoPortByte(EcDataPort, 0x10);
-        WriteIoPortByte(EcIndexPort, 0x2F);
-        WriteIoPortByte(EcDataPort, (byte)(addr & 0xFF));
+        DlPortWritePortUchar(EcIndexPort, 0x2E);
+        DlPortWritePortUchar(EcDataPort, 0x10);
+        DlPortWritePortUchar(EcIndexPort, 0x2F);
+        DlPortWritePortUchar(EcDataPort, (byte)(addr & 0xFF));
 
-        WriteIoPortByte(EcIndexPort, 0x2E);
-        WriteIoPortByte(EcDataPort, 0x12);
-        WriteIoPortByte(EcIndexPort, 0x2F);
-        return ReadIoPortByte(EcDataPort);
+        DlPortWritePortUchar(EcIndexPort, 0x2E);
+        DlPortWritePortUchar(EcDataPort, 0x12);
+        DlPortWritePortUchar(EcIndexPort, 0x2F);
+        return DlPortReadPortUchar(EcDataPort);
     }
 
     private static void WriteEc(ushort addr, byte value)
     {
-        WriteIoPortByte(EcIndexPort, 0x2E);
-        WriteIoPortByte(EcDataPort, 0x11);
-        WriteIoPortByte(EcIndexPort, 0x2F);
-        WriteIoPortByte(EcDataPort, (byte)((addr >> 8) & 0xFF));
+        DlPortWritePortUchar(EcIndexPort, 0x2E);
+        DlPortWritePortUchar(EcDataPort, 0x11);
+        DlPortWritePortUchar(EcIndexPort, 0x2F);
+        DlPortWritePortUchar(EcDataPort, (byte)((addr >> 8) & 0xFF));
 
-        WriteIoPortByte(EcIndexPort, 0x2E);
-        WriteIoPortByte(EcDataPort, 0x10);
-        WriteIoPortByte(EcIndexPort, 0x2F);
-        WriteIoPortByte(EcDataPort, (byte)(addr & 0xFF));
+        DlPortWritePortUchar(EcIndexPort, 0x2E);
+        DlPortWritePortUchar(EcDataPort, 0x10);
+        DlPortWritePortUchar(EcIndexPort, 0x2F);
+        DlPortWritePortUchar(EcDataPort, (byte)(addr & 0xFF));
 
-        WriteIoPortByte(EcIndexPort, 0x2E);
-        WriteIoPortByte(EcDataPort, 0x12);
-        WriteIoPortByte(EcIndexPort, 0x2F);
-        WriteIoPortByte(EcDataPort, value);
+        DlPortWritePortUchar(EcIndexPort, 0x2E);
+        DlPortWritePortUchar(EcDataPort, 0x12);
+        DlPortWritePortUchar(EcIndexPort, 0x2F);
+        DlPortWritePortUchar(EcDataPort, value);
     }
 
     public void Dispose()
@@ -215,7 +205,7 @@ public sealed class EcFanController : IDisposable
         if (!_initialized)
             return;
 
-        try { DeinitializeOls(); } catch { }
+        // inpoutx64 的驱动服务保持运行即可，无需显式卸载
         _initialized = false;
     }
 }

@@ -68,7 +68,13 @@ Name: "vi";      MessagesFile: "InnoDependencies\Vietnamese.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "build\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "build\*"; DestDir: "{app}"; Excludes: "Enhancements\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Enhancements 下的二进制逐个显式声明（通配符对 .sys/.dll 不可靠）
+Source: "build\Enhancements\ryzenadj.exe"; DestDir: "{app}\Enhancements"; Flags: ignoreversion
+Source: "build\Enhancements\libryzenadj.dll"; DestDir: "{app}\Enhancements"; Flags: ignoreversion
+Source: "build\Enhancements\inpoutx64.dll"; DestDir: "{app}\Enhancements"; Flags: ignoreversion
+Source: "build\Enhancements\WinRing0x64.dll"; DestDir: "{app}\Enhancements"; Flags: ignoreversion
+Source: "build\Enhancements\WinRing0x64.sys"; DestDir: "{app}\Enhancements"; Flags: ignoreversion
 Source: "LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
